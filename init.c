@@ -4,11 +4,46 @@
 #include <stdio.h>
 #include <unistd.h>
 
+/* Run a child to completion.  Returns its exit status, or -1 when it could not
+ * be started.  PID 1 must also collect unrelated orphans, so the wait loop
+ * only stops when this child reports. */
+static int run_child(const char* path, char* const argv[]) {
+    const int child = spawnve(path, argv, NULL);
+    if (child < 0) {
+        fprintf(stderr, "init: cannot start %s: errno=%d\n", path, errno);
+
+        return -1;
+    }
+
+    for (;;) {
+        int status = 0;
+        int reaped = waitpid(child, &status, 0);
+
+        if (reaped == child)
+            return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+
+        if (reaped < 0 && errno == EINTR)
+            continue;
+
+        return -1;
+    }
+}
+
 /* PID 1 is deliberately boring: kernel bootstrap has already mounted devfs
- * and installed the inherited console streams.  Daemond is the sole owner of
- * /etc/daemond units and of service children, so init never competes for
- * their waits. */
+ * and installed the inherited console streams.  mountd brings up everything
+ * listed in /etc/mountd (including a root pivot) before daemond, which is the
+ * sole owner of /etc/daemond units and of service children, so init never
+ * competes for their waits. */
 int main(void) {
+    char* const mountd_argv[] = {(char*) "/sbin/mountd", NULL};
+
+    const int mountd_status = run_child("/sbin/mountd", mountd_argv);
+
+    if (mountd_status < 0)
+        fprintf(stderr, "init: mountd failed\n");
+    else if (mountd_status != 0)
+        fprintf(stderr, "init: mountd exited status=%d\n", mountd_status);
+
     char* const argv[] = {(char*) "/sbin/daemond", NULL};
 
     int status  = 0;
