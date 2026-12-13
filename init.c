@@ -46,13 +46,13 @@ int main(void) {
     else if (mountd_status != 0)
         fprintf(stderr, "init: mountd exited status=%d\n", mountd_status);
 
-    char* const dbusd_argv[] = {(char*) "/bin/dbusd", (char*) "--config",
+    char* const dbusd_argv[] = {(char*) "/sbin/dbusd", (char*) "--config",
                                 (char*) "/etc/dbusd/bus.yaml", NULL};
 
-    const int dbusd = spawnve("/bin/dbusd", dbusd_argv, NULL);
+    const int dbusd = spawnve("/sbin/dbusd", dbusd_argv, NULL);
 
     if (dbusd < 0)
-        fprintf(stderr, "init: cannot start /bin/dbusd: errno=%d\n", errno);
+        fprintf(stderr, "init: cannot start /sbin/dbusd: errno=%d\n", errno);
     else
         fprintf(stderr, "init: dbusd started\n");
 
