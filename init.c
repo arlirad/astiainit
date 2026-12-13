@@ -1,6 +1,7 @@
 #include <sys/wait.h>
 
 #include <errno.h>
+#include <signal.h>
 #include <stdio.h>
 #include <unistd.h>
 
@@ -31,9 +32,10 @@ static int run_child(const char* path, char* const argv[]) {
 
 /* PID 1 is deliberately boring: kernel bootstrap has already mounted devfs
  * and installed the inherited console streams.  mountd brings up everything
- * listed in /etc/mountd (including a root pivot) before daemond, which is the
- * sole owner of /etc/daemond units and of service children, so init never
- * competes for their waits. */
+ * listed in /etc/mountd (including a root pivot), then dbusd owns the message
+ * bus every later service may use, and daemond is the sole owner of
+ * /etc/daemond units and of service children, so init never competes for
+ * their waits.  dbusd runs beside daemond; init stops it when daemond ends. */
 int main(void) {
     char* const mountd_argv[] = {(char*) "/sbin/mountd", NULL};
 
@@ -43,6 +45,16 @@ int main(void) {
         fprintf(stderr, "init: mountd failed\n");
     else if (mountd_status != 0)
         fprintf(stderr, "init: mountd exited status=%d\n", mountd_status);
+
+    char* const dbusd_argv[] = {(char*) "/bin/dbusd", (char*) "--config",
+                                (char*) "/etc/dbusd/bus.yaml", NULL};
+
+    const int dbusd = spawnve("/bin/dbusd", dbusd_argv, NULL);
+
+    if (dbusd < 0)
+        fprintf(stderr, "init: cannot start /bin/dbusd: errno=%d\n", errno);
+    else
+        fprintf(stderr, "init: dbusd started\n");
 
     char* const argv[] = {(char*) "/sbin/daemond", NULL};
 
@@ -72,6 +84,15 @@ int main(void) {
 
         /* PID 1 must collect unrelated orphaned descendants too; only
          * daemond's status determines the result of the bootstrap. */
+    }
+
+    if (dbusd > 0) {
+        (void) kill(dbusd, SIGTERM);
+
+        int dbusd_status = 0;
+
+        while (waitpid(dbusd, &dbusd_status, 0) < 0 && errno == EINTR) {
+        }
     }
 
     fprintf(stderr, "init: daemond exited status=%d\n", status);
