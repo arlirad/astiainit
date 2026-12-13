@@ -16,7 +16,7 @@ case "$arch" in
     x86_64)
         target=${ASTIA_TARGET:-x86_64-unknown-elf}
         arch_flags=${ASTIA_ARCH_CFLAGS:--mno-red-zone}
-        base_flag="-Wl,-Ttext-segment=${ASTIA_IMAGE_BASE:-0x40000000}"
+        base_flag="-Wl,--image-base=${ASTIA_IMAGE_BASE:-0x40000000}"
         builtins_name=libclang_rt.builtins-x86_64.a
         ;;
     aarch64)
