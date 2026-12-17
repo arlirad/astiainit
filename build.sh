@@ -25,6 +25,12 @@ case "$arch" in
         base_flag="-Wl,--image-base=${ASTIA_IMAGE_BASE:-0x50000000}"
         builtins_name=libclang_rt.builtins-aarch64.a
         ;;
+    mips)
+        target=${ASTIA_TARGET:-mips-linux-gnu}
+        arch_flags=${ASTIA_ARCH_CFLAGS:--mabi=32}
+        base_flag="-Wl,-Ttext-segment=${ASTIA_IMAGE_BASE:-0x40000000}"
+        builtins_name=libclang_rt.builtins-mips.a
+        ;;
     *)
         echo "init: unknown ASTIA_ARCH '$arch'" >&2
         exit 1
@@ -39,6 +45,9 @@ fi
 if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
     builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
 fi
+if [ -z "$builtins" ] && [ "$arch" = mips ]; then
+    builtins=$(mips-elf-gcc -print-libgcc-file-name)
+fi
 
 includes="-isystem $resource_dir/include -isystem $sysroot/lib/include -isystem $sysroot/include"
 
@@ -51,11 +60,19 @@ for source in init.c; do
         -c "$root/$source" -o "$out/obj/${source%.c}.o"
 done
 
-$clang --target="$target" -ffreestanding -fno-builtin -fno-pic -fno-pie \
-    -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags \
-    -nostdinc $includes -fuse-ld=lld \
-    -nostdlib -nostartfiles -nodefaultlibs -static -Wl,-no-pie -Wl,-e,_start \
-    $base_flag -o "$out/bin/init" \
-    "$crt0" "$out"/obj/*.o "$sysroot/lib/libastia_libc.a" "$builtins"
+if [ "$arch" = mips ]; then
+    # lld rejects the MIPS libgcc objects (invalid symbol bindings), so the
+    # final link goes through the GNU bfd linker driven by mips-elf-gcc.
+    mips-elf-gcc -mabi=32 -nostdlib -nostartfiles -nodefaultlibs -static \
+        -Wl,-e,_start $base_flag -o "$out/bin/init" \
+        "$crt0" "$out"/obj/*.o "$sysroot/lib/libastia_libc.a" "$builtins"
+else
+    $clang --target="$target" -ffreestanding -fno-builtin -fno-pic -fno-pie \
+        -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags \
+        -nostdinc $includes -fuse-ld=lld \
+        -nostdlib -nostartfiles -nodefaultlibs -static -Wl,-no-pie -Wl,-e,_start \
+        $base_flag -o "$out/bin/init" \
+        "$crt0" "$out"/obj/*.o "$sysroot/lib/libastia_libc.a" "$builtins"
+fi
 
 echo "built init: $out/bin/init"
