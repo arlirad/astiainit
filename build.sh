@@ -27,6 +27,13 @@ case "$arch" in
         base_flag="-Wl,--image-base=${ASTIA_IMAGE_BASE:-0x50000000}"
         builtins_name=libclang_rt.builtins-aarch64.a
         ;;
+    i686)
+        gnu_linker=
+        target=${ASTIA_TARGET:-i686-linux-gnu}
+        arch_flags=${ASTIA_ARCH_CFLAGS:--mstackrealign}
+        base_flag="-Wl,--image-base=${ASTIA_IMAGE_BASE:-0x08048000}"
+        builtins_name=libclang_rt.builtins-i386.a
+        ;;
     mips)
         gnu_linker=mips-elf-gcc
         target=${ASTIA_TARGET:-mips-linux-gnu}
