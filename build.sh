@@ -11,6 +11,7 @@ clang=${CLANG:-clang}
 arch=${ASTIA_ARCH:-x86_64}
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 out=${INIT_BUILD:-$root/build}
+linker_flag=-fuse-ld=lld
 
 case "$arch" in
     x86_64)
@@ -69,9 +70,11 @@ case "$arch" in
         builtins_name=libclang_rt.builtins-mips64.a
         ;;
     sparc64)
-        gnu_linker=sparc64-elf-gcc
-        target=${ASTIA_TARGET:-sparc64-linux-gnu}
-        arch_flags=${ASTIA_ARCH_CFLAGS:--mcpu=ultrasparc}
+        gnu_linker=
+        # lld has no SPARC backend: link with the GNU bfd linker directly.
+        linker_flag=-fuse-ld="${ASTIA_SPARC64_LD:-$(command -v sparc64-elf-ld || echo sparc64-elf-ld)}"
+        target=${ASTIA_TARGET:-sparcv9-linux-gnu}
+        arch_flags=${ASTIA_ARCH_CFLAGS:--m64 -mcpu=v9}
         base_flag="-Wl,-Ttext-segment=${ASTIA_IMAGE_BASE:-0x50000000}"
         builtins_name=libclang_rt.builtins-sparc64.a
         ;;
@@ -123,7 +126,7 @@ if [ -n "$gnu_linker" ]; then
 else
     $clang --target="$target" -ffreestanding -fno-builtin -fno-pic -fno-pie \
         -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags \
-        -nostdinc $includes -fuse-ld=lld \
+        -nostdinc $includes $linker_flag \
         -nostdlib -nostartfiles -nodefaultlibs -static -Wl,-no-pie -Wl,-e,_start \
         $base_flag -o "$out/bin/init" \
         "$crt0" "$out"/obj/*.o "$sysroot/lib/libastia_libc.a" "$builtins"
