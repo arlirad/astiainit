@@ -34,6 +34,13 @@ case "$arch" in
         base_flag="-Wl,-Ttext-segment=${ASTIA_IMAGE_BASE:-0x40000000}"
         builtins_name=libclang_rt.builtins-mips.a
         ;;
+    armv7)
+        gnu_linker=
+        target=${ASTIA_TARGET:-armv7-linux-gnueabihf}
+        arch_flags=${ASTIA_ARCH_CFLAGS:--march=armv7-a -marm -mfloat-abi=soft}
+        base_flag="-Wl,--image-base=${ASTIA_IMAGE_BASE:-0x00010000}"
+        builtins_name=libclang_rt.builtins-arm.a
+        ;;
     sparc)
         gnu_linker=sparc-elf-gcc
         target=${ASTIA_TARGET:-sparc-linux-gnu}
@@ -73,6 +80,9 @@ if [ -z "$builtins" ] && [ "$arch" = mips ]; then
 fi
 if [ -z "$builtins" ] && [ "$arch" = sparc ]; then
     builtins=$(sparc-elf-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = armv7 ]; then
+    builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
 fi
 
 includes="-isystem $resource_dir/include -isystem $sysroot/lib/include -isystem $sysroot/include"
