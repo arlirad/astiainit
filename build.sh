@@ -68,6 +68,13 @@ case "$arch" in
         base_flag="-Wl,--image-base=${ASTIA_IMAGE_BASE:-0x40000000} -Wl,--gc-sections"
         builtins_name=libclang_rt.builtins-mips64.a
         ;;
+    sparc64)
+        gnu_linker=sparc64-elf-gcc
+        target=${ASTIA_TARGET:-sparc64-linux-gnu}
+        arch_flags=${ASTIA_ARCH_CFLAGS:--mcpu=ultrasparc}
+        base_flag="-Wl,-Ttext-segment=${ASTIA_IMAGE_BASE:-0x50000000}"
+        builtins_name=libclang_rt.builtins-sparc64.a
+        ;;
     *)
         echo "init: unknown ASTIA_ARCH '$arch'" >&2
         exit 1
@@ -87,6 +94,9 @@ if [ -z "$builtins" ] && [ "$arch" = mips ]; then
 fi
 if [ -z "$builtins" ] && [ "$arch" = sparc ]; then
     builtins=$(sparc-elf-gcc -print-libgcc-file-name)
+fi
+if [ -z "$builtins" ] && [ "$arch" = sparc64 ]; then
+    builtins=$(sparc64-elf-gcc -print-libgcc-file-name)
 fi
 if [ -z "$builtins" ] && [ "$arch" = armv7 ]; then
     builtins=$(arm-none-eabi-gcc -print-libgcc-file-name)
