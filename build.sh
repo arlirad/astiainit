@@ -14,22 +14,34 @@ out=${INIT_BUILD:-$root/build}
 
 case "$arch" in
     x86_64)
+        gnu_linker=
         target=${ASTIA_TARGET:-x86_64-unknown-elf}
         arch_flags=${ASTIA_ARCH_CFLAGS:--mno-red-zone}
         base_flag="-Wl,--image-base=${ASTIA_IMAGE_BASE:-0x40000000}"
         builtins_name=libclang_rt.builtins-x86_64.a
         ;;
     aarch64)
+        gnu_linker=
         target=${ASTIA_TARGET:-aarch64-unknown-elf}
         arch_flags=${ASTIA_ARCH_CFLAGS:--mno-outline-atomics}
         base_flag="-Wl,--image-base=${ASTIA_IMAGE_BASE:-0x50000000}"
         builtins_name=libclang_rt.builtins-aarch64.a
         ;;
     mips)
+        gnu_linker=mips-elf-gcc
         target=${ASTIA_TARGET:-mips-linux-gnu}
         arch_flags=${ASTIA_ARCH_CFLAGS:--mabi=32}
         base_flag="-Wl,-Ttext-segment=${ASTIA_IMAGE_BASE:-0x40000000}"
         builtins_name=libclang_rt.builtins-mips.a
+        ;;
+    sparc)
+        gnu_linker=sparc-elf-gcc
+        target=${ASTIA_TARGET:-sparc-linux-gnu}
+        # clang keeps 128-bit long double on SPARC while the sparc-elf
+        # libgcc has no soft-quad helpers; use the hardware quad encoding.
+        arch_flags=${ASTIA_ARCH_CFLAGS:--mhard-quad-float}
+        base_flag="-Wl,-Ttext-segment=${ASTIA_IMAGE_BASE:-0x40000000}"
+        builtins_name=libclang_rt.builtins-sparc.a
         ;;
     *)
         echo "init: unknown ASTIA_ARCH '$arch'" >&2
@@ -48,6 +60,9 @@ fi
 if [ -z "$builtins" ] && [ "$arch" = mips ]; then
     builtins=$(mips-elf-gcc -print-libgcc-file-name)
 fi
+if [ -z "$builtins" ] && [ "$arch" = sparc ]; then
+    builtins=$(sparc-elf-gcc -print-libgcc-file-name)
+fi
 
 includes="-isystem $resource_dir/include -isystem $sysroot/lib/include -isystem $sysroot/include"
 
@@ -60,10 +75,11 @@ for source in init.c; do
         -c "$root/$source" -o "$out/obj/${source%.c}.o"
 done
 
-if [ "$arch" = mips ]; then
-    # lld rejects the MIPS libgcc objects (invalid symbol bindings), so the
-    # final link goes through the GNU bfd linker driven by mips-elf-gcc.
-    mips-elf-gcc -mabi=32 -nostdlib -nostartfiles -nodefaultlibs -static \
+if [ -n "$gnu_linker" ]; then
+    # lld either rejects the target's libgcc objects (MIPS) or has no
+    # backend at all (SPARC), so the final link goes through the GNU bfd
+    # linker driven by the cross gcc.
+    $gnu_linker $arch_flags -nostdlib -nostartfiles -nodefaultlibs -static \
         -Wl,-e,_start $base_flag -o "$out/bin/init" \
         "$crt0" "$out"/obj/*.o "$sysroot/lib/libastia_libc.a" "$builtins"
 else
