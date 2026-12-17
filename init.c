@@ -37,6 +37,11 @@ static int run_child(const char* path, char* const argv[]) {
  * /etc/daemond units and of service children, so init never competes for
  * their waits.  dbusd runs beside daemond; init stops it when daemond ends. */
 int main(void) {
+    /* First-user smoke marker: reaching this line proves the kernel entered
+     * userspace, crt0 ran, and libc's syscall path works (getpid + stdio).
+     * stderr is unbuffered, so it survives a later exit or fault. */
+    fprintf(stderr, "init: userspace entry pid=%d\n", (int) getpid());
+
     char* const mountd_argv[] = {(char*) "/sbin/mountd", NULL};
 
     const int mountd_status = run_child("/sbin/mountd", mountd_argv);
