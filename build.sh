@@ -51,9 +51,9 @@ case "$arch" in
     sparc)
         gnu_linker=sparc-elf-gcc
         target=${ASTIA_TARGET:-sparc-linux-gnu}
-        # clang keeps 128-bit long double on SPARC while the sparc-elf
-        # libgcc has no soft-quad helpers; use the hardware quad encoding.
-        arch_flags=${ASTIA_ARCH_CFLAGS:--mhard-quad-float}
+        # The V8 CPU rejects V9-only encodings, and there is no hardware
+        # quad FPU on V8; the soft-quad runtime comes from libc.
+        arch_flags=${ASTIA_ARCH_CFLAGS:--mcpu=v8}
         base_flag="-Wl,-Ttext-segment=${ASTIA_IMAGE_BASE:-0x40000000}"
         builtins_name=libclang_rt.builtins-sparc.a
         ;;
