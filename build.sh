@@ -43,6 +43,17 @@ case "$arch" in
         base_flag="-Wl,-Ttext-segment=${ASTIA_IMAGE_BASE:-0x40000000}"
         builtins_name=libclang_rt.builtins-sparc.a
         ;;
+    mips64)
+        # ASTIA_BUILTINS must supply N64 soft-float helpers: there is no
+        # compiler-rt/libgcc for mips64 here (the local mips64-elf toolchain
+        # has an elf32-only ld and ELF32/O64 libgcc).  See astialibc
+        # tools/mips64-softfp-builtins.sh for the reproducible recipe.
+        gnu_linker=
+        target=${ASTIA_TARGET:-mips64-linux-gnuabi64}
+        arch_flags=${ASTIA_ARCH_CFLAGS:--mabi=64 -ftls-model=local-exec}
+        base_flag="-Wl,--image-base=${ASTIA_IMAGE_BASE:-0x40000000} -Wl,--gc-sections"
+        builtins_name=libclang_rt.builtins-mips64.a
+        ;;
     *)
         echo "init: unknown ASTIA_ARCH '$arch'" >&2
         exit 1
