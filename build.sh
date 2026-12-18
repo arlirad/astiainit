@@ -66,7 +66,9 @@ case "$arch" in
         gnu_linker=
         target=${ASTIA_TARGET:-mips64-linux-gnuabi64}
         arch_flags=${ASTIA_ARCH_CFLAGS:--mabi=64 -ftls-model=local-exec}
-        base_flag="-Wl,--image-base=${ASTIA_IMAGE_BASE:-0x40000000} -Wl,--gc-sections"
+        # The kernel's mips64 user layout puts every image at 0x00400000,
+        # below USEG, so the default matches it instead of the old 1 GiB.
+        base_flag="-Wl,--image-base=${ASTIA_IMAGE_BASE:-0x00400000} -Wl,--gc-sections"
         builtins_name=libclang_rt.builtins-mips64.a
         ;;
     ppc64)
