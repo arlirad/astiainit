@@ -1,7 +1,8 @@
 #!/bin/sh
 # Build init against the Astia sysroot provided by the libc package.
 #
-# ASTIA_ARCH selects the target (x86_64 default, aarch64).
+# ASTIA_ARCH selects the target (x86_64 default; aarch64, i686, mips,
+# mips64, armv7, sparc, ppc64 are also supported).
 set -eu
 
 root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
