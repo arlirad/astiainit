@@ -1,7 +1,8 @@
 #!/bin/sh
 # Build init against the Astia sysroot provided by the libc package.
 #
-# ASTIA_ARCH selects the target (x86_64 default, aarch64).
+# ASTIA_ARCH selects the target (x86_64 default; aarch64, i686, mips,
+# mips64, armv7, sparc, ppc64 are also supported).
 set -eu
 
 root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
@@ -67,6 +68,13 @@ case "$arch" in
         arch_flags=${ASTIA_ARCH_CFLAGS:--mabi=64 -ftls-model=local-exec}
         base_flag="-Wl,--image-base=${ASTIA_IMAGE_BASE:-0x40000000} -Wl,--gc-sections"
         builtins_name=libclang_rt.builtins-mips64.a
+        ;;
+    ppc64)
+        gnu_linker=
+        target=${ASTIA_TARGET:-powerpc64-unknown-linux-gnu}
+        arch_flags=${ASTIA_ARCH_CFLAGS:--mcpu=power8 -mabi=elfv2 -mbig-endian -ftls-model=local-exec}
+        base_flag="-Wl,--image-base=${ASTIA_IMAGE_BASE:-0x100000000} -Wl,--gc-sections"
+        builtins_name=libclang_rt.builtins-powerpc64.a
         ;;
     *)
         echo "init: unknown ASTIA_ARCH '$arch'" >&2
