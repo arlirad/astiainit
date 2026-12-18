@@ -68,6 +68,13 @@ case "$arch" in
         base_flag="-Wl,--image-base=${ASTIA_IMAGE_BASE:-0x40000000} -Wl,--gc-sections"
         builtins_name=libclang_rt.builtins-mips64.a
         ;;
+    ppc64)
+        gnu_linker=
+        target=${ASTIA_TARGET:-powerpc64-unknown-linux-gnu}
+        arch_flags=${ASTIA_ARCH_CFLAGS:--mcpu=power8 -mabi=elfv2 -mbig-endian -ftls-model=local-exec}
+        base_flag="-Wl,--image-base=${ASTIA_IMAGE_BASE:-0x100000000} -Wl,--gc-sections"
+        builtins_name=libclang_rt.builtins-powerpc64.a
+        ;;
     *)
         echo "init: unknown ASTIA_ARCH '$arch'" >&2
         exit 1
